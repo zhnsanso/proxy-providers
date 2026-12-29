@@ -1,0 +1,149 @@
+name: Update VPNGate provider
+
+on:
+  schedule:
+    # 20:00 UTC = 北京时间次日 04:00
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: publish-provider
+  cancel-in-progress: false
+
+env:
+  PUBLISH_BRANCH: publish
+  MAX_CANDIDATES: "40"
+  MAX_NODES: "8"
+  TEST_URL: "https://www.gstatic.com/generate_204"
+  PROBE_TIMEOUT_MS: "10000"
+
+jobs:
+  build:
+    name: Build provider
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # checkout only
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: python -m pip install --require-hashes -r requirements.txt
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Download Concord
+        run: |
+          bin="$(python scripts/fetch_concord.py --dest-dir .work/concord)"
+          echo "CONCORD_BIN=$bin" >> "$GITHUB_ENV"
+
+      - name: Build candidates
+        run: python scripts/build.py --output-dir build
+
+      - name: Probe candidates
+        run: |
+          python scripts/test_provider.py \
+            --concord "$CONCORD_BIN" \
+            --candidates build/candidates.yaml \
+            --candidates-meta build/candidates.meta.json \
+            --output-dir dist
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vpngate-dist
+          path: dist
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Summarize result
+        if: ${{ always() }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+
+          path = "dist/vpngate.meta.json"
+          if not os.path.exists(path):
+              raise SystemExit(0)
+          with open(path, encoding="utf-8") as handle:
+              meta = json.load(handle)
+
+          def cell(value: object) -> str:
+              return str(value).replace("|", "\\|").replace("\n", " ").replace("\r", " ")
+
+          counts = meta["counts"]
+          source = meta["source"]
+          branch = os.environ.get("PUBLISH_BRANCH", "publish")
+          repo = os.environ.get("GITHUB_REPOSITORY", "<owner>/<repo>")
+          lines = [
+              "## VPNGate provider",
+              "",
+              f"- Source: `{cell(source['name'])}`",
+              f"- Concord {cell(meta['probe']['version'])}, timeout {meta['probe']['timeout_ms']} ms, test URL `{cell(meta['probe']['url'])}`",
+              f"- Candidates {counts['candidates']} / passed {counts['passed']} / selected {counts['selected']}",
+              f"- Publish branch: `{branch}` (jsDelivr: `https://cdn.jsdelivr.net/gh/{repo}@{branch}/vpngate.yaml`)",
+              "",
+              "| Node | Delay | Country | Server | Host |",
+              "| --- | --- | --- | --- | --- |",
+          ]
+          for item in meta["selected"]:
+              lines.append(
+                  f"| {cell(item['name'])} | {item['delay_ms']} ms | {cell(item['country'])} | `{cell(item['server'])}:{item['port']}` | {cell(item['host_name'])} |"
+              )
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write("\n".join(lines) + "\n")
+          PY
+
+  publish:
+    name: Publish provider branch
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # force-push generated files to the publish branch
+    steps:
+      - name: Download dist artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vpngate-dist
+          path: dist
+
+      - name: Publish to branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -s dist/vpngate.yaml
+          test -s dist/vpngate.meta.json
+
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          cp dist/vpngate.yaml dist/vpngate.meta.json "$work/"
+          cd "$work"
+
+          git init -q -b "$PUBLISH_BRANCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vpngate.yaml vpngate.meta.json
+          git commit -q -m "Publish VPNGate provider"
+          git config credential.helper "!f() { printf 'username=x-access-token\npassword=%s\n' \"\$GITHUB_TOKEN\"; }; f"
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin "HEAD:refs/heads/${PUBLISH_BRANCH}"
