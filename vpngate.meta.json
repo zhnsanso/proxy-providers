@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "generated_at": "2027-01-02T01:08:50.238428+00:00",
+  "source": {
+    "name": "vpngate-official",
+    "url": "https://www.vpngate.net/api/iphone/",
+    "sha256": "f6488d4c91402e4c63aab26dcfc061e4aa55b5db4326826d09bb9e80b458fcae",
+    "byte_count": 1293496,
+    "row_count": 96
+  },
+  "probe": {
+    "tool": "concord",
+    "version": "v0.1.1",
+    "url": "https://www.gstatic.com/generate_204",
+    "timeout_ms": 10000
+  },
+  "counts": {
+    "candidates": 40,
+    "passed": 14,
+    "failed": 26,
+    "selected": 8
+  },
+  "selected": [
+    {
+      "name": "VPNGate-01",
+      "candidate": "VPNGate-015",
+      "delay_ms": 1566,
+      "server": "126.163.155.88",
+      "port": 1646,
+      "proto": "tcp",
+      "country": "JP",
+      "host_name": "vpn275348493"
+    },
+    {
+      "name": "VPNGate-02",
+      "candidate": "VPNGate-012",
+      "delay_ms": 1955,
+      "server": "219.100.37.111",
+      "port": 443,
+      "proto": "tcp",
+      "country": "JP",
+      "host_name": "public-vpn-157"
+    },
+    {
+      "name": "VPNGate-03",
+      "candidate": "VPNGate-035",
+      "delay_ms": 1975,
+      "server": "1.230.134.224",
+      "port": 995,
+      "proto": "tcp",
+      "country": "KR",
+      "host_name": "vpn660300968"
+    },
+    {
+      "name": "VPNGate-04",
+      "candidate": "VPNGate-018",
+      "delay_ms": 2259,
+      "server": "153.203.73.29",
+      "port": 1357,
+      "proto": "tcp",
+      "country": "JP",
+      "host_name": "vpn379611862"
+    },
+    {
+      "name": "VPNGate-05",
+      "candidate": "VPNGate-029",
+      "delay_ms": 2299,
+      "server": "61.73.137.48",
+      "port": 1386,
+      "proto": "tcp",
+      "country": "KR",
+      "host_name": "vpn141739010"
+    },
+    {
+      "name": "VPNGate-06",
+      "candidate": "VPNGate-027",
+      "delay_ms": 2311,
+      "server": "121.186.186.97",
+      "port": 1295,
+      "proto": "tcp",
+      "country": "KR",
+      "host_name": "vpn260016517"
+    },
+    {
+      "name": "VPNGate-07",
+      "candidate": "VPNGate-037",
+      "delay_ms": 2371,
+      "server": "125.243.248.19",
+      "port": 995,
+      "proto": "tcp",
+      "country": "KR",
+      "host_name": "vpn121045718"
+    },
+    {
+      "name": "VPNGate-08",
+      "candidate": "VPNGate-005",
+      "delay_ms": 2491,
+      "server": "219.100.37.127",
+      "port": 443,
+      "proto": "tcp",
+      "country": "JP",
+      "host_name": "public-vpn-165"
+    }
+  ]
+}
